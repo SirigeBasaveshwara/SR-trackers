@@ -68,9 +68,10 @@ struct DashboardView: View {
     @State private var steps = 0
     @State private var stepMessage = "Allow Motion access to read today's steps."
     @StateObject private var expenseStore = ExpenseStore()
-    @AppStorage("sr.habit.walk") private var walk = true
-    @AppStorage("sr.habit.water") private var water = true
-    @AppStorage("sr.habit.review") private var review = true
+    @AppStorage("sr.steps.goal") private var stepGoal = 10_000
+    @AppStorage("sr.habit.walk") private var walk = false
+    @AppStorage("sr.habit.water") private var water = false
+    @AppStorage("sr.habit.review") private var review = false
     @AppStorage("sr.habit.read") private var read = false
     @AppStorage("sr.habit.plan") private var plan = false
     private let pedometer = CMPedometer()
@@ -97,28 +98,23 @@ struct DashboardView: View {
 
                     VStack(alignment: .leading, spacing: 10) {
                         HStack { Label("TODAY'S ACTIVITY", systemImage: "figure.walk").font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.76)); Spacer(); Text("LIVE").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.75)) }
-                        HStack(alignment: .firstTextBaseline, spacing: 6) { Text(steps.formatted()).font(.system(size: 39, weight: .heavy, design: .rounded)); Text("steps").font(.subheadline).foregroundStyle(.white.opacity(0.72)); Spacer(); Text("Goal\n10,000").multilineTextAlignment(.trailing).font(.caption2.weight(.semibold)).foregroundStyle(Color(red: 0.58, green: 0.91, blue: 0.74)) }
-                        ProgressView(value: min(Double(steps) / 10_000, 1)).tint(SRStyle.gold)
-                        HStack { Text(stepMessage).lineLimit(1); Spacer(); Text("Goal 10,000") }.font(.caption2).foregroundStyle(.white.opacity(0.72))
+                        HStack(alignment: .firstTextBaseline, spacing: 6) { Text(steps.formatted()).font(.system(size: 39, weight: .heavy, design: .rounded)); Text("steps").font(.subheadline).foregroundStyle(.white.opacity(0.72)); Spacer(); Text("Goal\n\(stepGoal.formatted())").multilineTextAlignment(.trailing).font(.caption2.weight(.semibold)).foregroundStyle(Color(red: 0.58, green: 0.91, blue: 0.74)) }
+                        ProgressView(value: min(Double(steps) / Double(stepGoal), 1)).tint(SRStyle.gold)
+                        HStack { Text(stepMessage).lineLimit(1); Spacer(); Text("Goal \(stepGoal.formatted())") }.font(.caption2).foregroundStyle(.white.opacity(0.72))
                     }.foregroundStyle(.white).padding(18).background(LinearGradient(colors: [SRStyle.navy, Color(red: 20/255, green: 69/255, blue: 119/255), SRStyle.blue], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 23)).shadow(color: SRStyle.navy.opacity(0.16), radius: 12, y: 7)
 
                     HStack { Text("Your snapshot").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(SRStyle.navy); Spacer(); Text("TODAY").font(.system(size: 9, weight: .bold)).tracking(0.8).foregroundStyle(.secondary) }
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                        SnapshotTile(icon: "figure.walk", color: SRStyle.blue, trend: "MOVEMENT", value: steps.formatted(), caption: "steps · daily goal 10k")
+                        SnapshotTile(icon: "figure.walk", color: SRStyle.blue, trend: "MOVEMENT", value: steps.formatted(), caption: "steps · goal \(stepGoal.formatted())")
                         SnapshotTile(icon: "indianrupeesign.circle.fill", color: SRStyle.gold, trend: "SPENDING", value: expenseStore.items.reduce(0) { $0 + $1.amount }.formatted(.currency(code: "INR")), caption: "recorded in this app")
                         SnapshotTile(icon: "checkmark.circle.fill", color: Color(red: 0.13, green: 0.59, blue: 0.42), trend: "HABITS", value: "\(completedHabits) / 5", caption: "habits completed today")
                         SnapshotTile(icon: "hourglass", color: Color(red: 0.46, green: 0.33, blue: 0.76), trend: "SCREEN TIME", value: "Not linked", caption: "iOS permission needed")
                     }
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack { Text("Steps this week").font(.system(size: 13, weight: .bold, design: .rounded)); Spacer(); Text("Daily goal · 10,000").font(.caption2).foregroundStyle(.secondary) }
-                        HStack(alignment: .bottom, spacing: 0) {
-                            ForEach(Array(zip(["W", "T", "F", "S", "S", "M", "Today"], Array(repeating: 0.08, count: 6) + [min(max(Double(steps) / 10_000, 0.08), 1.0)]).enumerated()), id: \.offset) { entry in
-                                let day = entry.element.0
-                                let amount = entry.element.1
-                                VStack(spacing: 5) { Capsule().fill(day == "Today" ? SRStyle.gold : Color(red: 0.84, green: 0.90, blue: 0.96)).frame(width: 11, height: 54 * amount); Text(day).font(.system(size: 8, weight: day == "Today" ? .bold : .regular)).foregroundStyle(day == "Today" ? SRStyle.navy : .secondary) }.frame(maxWidth: .infinity, alignment: .bottom)
-                            }
-                        }.frame(height: 72, alignment: .bottom)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack { Text("Today's steps").font(.system(size: 13, weight: .bold, design: .rounded)); Spacer(); Text("Daily goal · \(stepGoal.formatted())").font(.caption2).foregroundStyle(.secondary) }
+                        ProgressView(value: min(Double(steps) / Double(stepGoal), 1)).tint(SRStyle.gold)
+                        Text("\(steps.formatted()) steps recorded today").font(.caption).foregroundStyle(.secondary)
                     }.padding(15).background(.white, in: RoundedRectangle(cornerRadius: 17))
 
                     HStack(alignment: .top, spacing: 10) {
@@ -168,6 +164,8 @@ struct SnapshotTile: View {
 struct ActivityView: View {
     @State private var steps = 0
     @State private var message = "Today's step data is available on a supported iPhone."
+    @AppStorage("sr.steps.goal") private var stepGoal = 10_000
+    @State private var showingGoal = false
     private let pedometer = CMPedometer()
     var body: some View {
         NavigationStack {
@@ -177,25 +175,26 @@ struct ActivityView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("TODAY'S STEPS").font(.caption2.weight(.bold)).tracking(0.8).foregroundStyle(.white.opacity(0.72))
                         Text(steps.formatted()).font(.system(size: 42, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-                        ProgressView(value: min(Double(steps) / 10_000, 1)).tint(SRStyle.gold)
-                        HStack { Text(message).lineLimit(1); Spacer(); Text("Goal 10,000") }.font(.caption2).foregroundStyle(.white.opacity(0.75))
+                        ProgressView(value: min(Double(steps) / Double(stepGoal), 1)).tint(SRStyle.gold)
+                        HStack { Text(message).lineLimit(1); Spacer(); Text("Goal \(stepGoal.formatted())") }.font(.caption2).foregroundStyle(.white.opacity(0.75))
                     }.padding(18).background(LinearGradient(colors: [SRStyle.navy, SRStyle.blue], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 22))
                     HStack(spacing: 10) {
                         SnapshotTile(icon: "figure.walk", color: SRStyle.blue, trend: "DISTANCE", value: steps == 0 ? "—" : String(format: "%.1f km", Double(steps) * 0.0007), caption: "estimated walk")
                         SnapshotTile(icon: "flame.fill", color: SRStyle.gold, trend: "ACTIVE", value: steps == 0 ? "—" : "\(steps / 28) kcal", caption: "estimated activity")
                     }
                     VStack(alignment: .leading, spacing: 11) {
-                        HStack { Text("Steps this week").font(.system(size: 14, weight: .bold, design: .rounded)); Spacer(); Text("Daily goal · 10,000").font(.caption2).foregroundStyle(.secondary) }
-                        HStack(alignment: .bottom, spacing: 0) {
-                            ForEach(Array(zip(["W", "T", "F", "S", "S", "M", "Today"], Array(repeating: 0.08, count: 6) + [min(max(Double(steps) / 10_000, 0.08), 1.0)]).enumerated()), id: \.offset) { entry in
-                                let day = entry.element.0, amount = entry.element.1
-                                VStack(spacing: 5) { Capsule().fill(day == "Today" ? SRStyle.gold : Color(red: 0.84, green: 0.90, blue: 0.96)).frame(width: 12, height: 74 * amount); Text(day).font(.system(size: 8, weight: day == "Today" ? .bold : .regular)).foregroundStyle(day == "Today" ? SRStyle.navy : .secondary) }.frame(maxWidth: .infinity, alignment: .bottom)
-                            }
-                        }.frame(height: 91, alignment: .bottom)
+                        HStack { Text("Today's progress").font(.system(size: 14, weight: .bold, design: .rounded)); Spacer(); Text("\(min(Int(Double(steps) / Double(stepGoal) * 100), 100))% of goal").font(.caption2).foregroundStyle(.secondary) }
+                        ProgressView(value: min(Double(steps) / Double(stepGoal), 1)).tint(SRStyle.gold)
                     }.padding(15).background(.white, in: RoundedRectangle(cornerRadius: 17))
-                    VStack(alignment: .leading, spacing: 8) { Label("Campus walking challenge", systemImage: "figure.walk.motion").font(.headline).foregroundStyle(SRStyle.navy); Text("Build a steady walking streak. Challenges can be shared with classmates in a later version.").font(.caption).foregroundStyle(.secondary); Button("Set a walking goal") {}.font(.caption.weight(.bold)).tint(SRStyle.blue) }.padding(15).frame(maxWidth: .infinity, alignment: .leading).background(.white, in: RoundedRectangle(cornerRadius: 17))
+                    VStack(alignment: .leading, spacing: 8) { Label("Daily step goal", systemImage: "target").font(.headline).foregroundStyle(SRStyle.navy); Text("Choose a goal that feels right for you.").font(.caption).foregroundStyle(.secondary); Button("Set a walking goal") { showingGoal = true }.font(.caption.weight(.bold)).tint(SRStyle.blue) }.padding(15).frame(maxWidth: .infinity, alignment: .leading).background(.white, in: RoundedRectangle(cornerRadius: 17))
                 }.padding(20)
             }.background(SRStyle.canvas).toolbar(.hidden, for: .navigationBar).task { loadSteps() }
+                .confirmationDialog("Daily step goal", isPresented: $showingGoal, titleVisibility: .visible) {
+                    ForEach([5_000, 7_500, 10_000, 12_500, 15_000], id: \.self) { goal in
+                        Button("\(goal.formatted()) steps") { stepGoal = goal }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                }
         }
     }
     private func loadSteps() {
@@ -207,11 +206,26 @@ struct ActivityView: View {
 }
 
 struct HabitsView: View {
-    @AppStorage("sr.habit.walk") private var walk = true
-    @AppStorage("sr.habit.water") private var water = true
-    @AppStorage("sr.habit.review") private var review = true
+    @AppStorage("sr.habit.walk") private var walk = false
+    @AppStorage("sr.habit.water") private var water = false
+    @AppStorage("sr.habit.review") private var review = false
     @AppStorage("sr.habit.read") private var read = false
     @AppStorage("sr.habit.plan") private var plan = false
+    @AppStorage("sr.habit.custom") private var customHabitsData = Data()
+    @State private var showingAddHabit = false
+    @State private var newHabitTitle = ""
+    private var customHabits: [String] { (try? JSONDecoder().decode([String].self, from: customHabitsData)) ?? [] }
+    private func customHabitBinding(at index: Int) -> Binding<Bool> {
+        Binding(
+            get: { ((try? JSONDecoder().decode([Bool].self, from: UserDefaults.standard.data(forKey: "sr.habit.custom.done") ?? Data())) ?? [])[safe: index] ?? false },
+            set: { value in
+                var states = (try? JSONDecoder().decode([Bool].self, from: UserDefaults.standard.data(forKey: "sr.habit.custom.done") ?? Data())) ?? []
+                while states.count <= index { states.append(false) }
+                states[index] = value
+                UserDefaults.standard.set(try? JSONEncoder().encode(states), forKey: "sr.habit.custom.done")
+            }
+        )
+    }
     private var completed: Int { [walk, water, review, read, plan].filter { $0 }.count }
     var body: some View {
         NavigationStack {
@@ -221,30 +235,45 @@ struct HabitsView: View {
                     VStack(alignment: .leading, spacing: 9) { Text("TODAY'S PROGRESS").font(.caption2.weight(.bold)).tracking(0.8).foregroundStyle(.white.opacity(0.72)); HStack(alignment: .firstTextBaseline, spacing: 5) { Text("\(completed) of 5").font(.system(size: 32, weight: .heavy, design: .rounded)); Text("habits done").font(.caption).foregroundStyle(.white.opacity(0.75)) }; ProgressView(value: Double(completed) / 5).tint(Color(red: 0.35, green: 0.82, blue: 0.62)) }.foregroundStyle(.white).padding(18).background(LinearGradient(colors: [SRStyle.navy, SRStyle.blue], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 22))
                     VStack(alignment: .leading, spacing: 4) { Text("Today · \(Date.now.formatted(.dateTime.weekday(.wide)))").font(.headline).foregroundStyle(SRStyle.navy); Text("Tap a circle when you finish.").font(.caption).foregroundStyle(.secondary) }
                     VStack(spacing: 0) {
-                        HabitCheckRow(title: "Morning walk", detail: "20 min · Movement", isDone: $walk, streak: 6)
+                        HabitCheckRow(title: "Morning walk", detail: "20 min · Movement", isDone: $walk)
                         Divider().padding(.leading, 48)
-                        HabitCheckRow(title: "Drink water", detail: "8 glasses · Wellness", isDone: $water, streak: 12)
+                        HabitCheckRow(title: "Drink water", detail: "8 glasses · Wellness", isDone: $water)
                         Divider().padding(.leading, 48)
-                        HabitCheckRow(title: "Review spending", detail: "5 min · Money", isDone: $review, streak: 3)
+                        HabitCheckRow(title: "Review spending", detail: "5 min · Money", isDone: $review)
                         Divider().padding(.leading, 48)
-                        HabitCheckRow(title: "Read for 20 minutes", detail: "Learning", isDone: $read, streak: 4)
+                        HabitCheckRow(title: "Read for 20 minutes", detail: "Learning", isDone: $read)
                         Divider().padding(.leading, 48)
-                        HabitCheckRow(title: "Plan tomorrow", detail: "Evening reset", isDone: $plan, streak: 2)
+                        HabitCheckRow(title: "Plan tomorrow", detail: "Evening reset", isDone: $plan)
+                        ForEach(Array(customHabits.enumerated()), id: \.offset) { index, title in
+                            Divider().padding(.leading, 48)
+                            HabitCheckRow(title: title, detail: "Personal habit", isDone: customHabitBinding(at: index))
+                        }
                     }.padding(.horizontal, 14).background(.white, in: RoundedRectangle(cornerRadius: 17))
-                    Button {} label: { Label("Create a new habit", systemImage: "plus").font(.caption.weight(.bold)).frame(maxWidth: .infinity).padding(14).foregroundStyle(.white).background(SRStyle.navy, in: RoundedRectangle(cornerRadius: 13)) }
+                    Button { showingAddHabit = true } label: { Label("Create a new habit", systemImage: "plus").font(.caption.weight(.bold)).frame(maxWidth: .infinity).padding(14).foregroundStyle(.white).background(SRStyle.navy, in: RoundedRectangle(cornerRadius: 13)) }
                 }.padding(20)
             }.background(SRStyle.canvas).toolbar(.hidden, for: .navigationBar)
+                .alert("New habit", isPresented: $showingAddHabit) {
+                    TextField("Habit name", text: $newHabitTitle)
+                    Button("Cancel", role: .cancel) { newHabitTitle = "" }
+                    Button("Add") { let title = newHabitTitle.trimmingCharacters(in: .whitespacesAndNewlines); guard !title.isEmpty else { return }; var habits = customHabits; habits.append(title); customHabitsData = (try? JSONEncoder().encode(habits)) ?? Data(); newHabitTitle = "" }
+                } message: { Text("Add a habit to your daily list.") }
         }
     }
 }
 
+private extension Collection {
+    subscript(safe index: Index) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
+}
+
 struct HabitCheckRow: View {
-    let title: String; let detail: String; @Binding var isDone: Bool; let streak: Int
+    let title: String; let detail: String; @Binding var isDone: Bool
     var body: some View {
         HStack(spacing: 11) {
             Button { isDone.toggle() } label: { Image(systemName: isDone ? "checkmark.circle.fill" : "circle").font(.system(size: 22)).foregroundStyle(isDone ? Color(red: 0.13, green: 0.59, blue: 0.42) : Color.gray.opacity(0.45)) }.buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 3) { Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(SRStyle.navy); Text(detail).font(.caption2).foregroundStyle(.secondary) }
-            Spacer(); Text("🔥 \(streak)").font(.caption2.weight(.semibold)).foregroundStyle(SRStyle.gold)
+            Spacer(); Text(isDone ? "Done" : "Today").font(.caption2.weight(.medium)).foregroundStyle(isDone ? Color.green : .secondary)
         }.padding(.vertical, 12)
     }
 }

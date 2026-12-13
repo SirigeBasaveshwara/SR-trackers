@@ -26,7 +26,7 @@ The Home and Activity screens ask Core Motion's `CMPedometer` for today's step t
 
 ### Habits
 
-The five starter habit check-ins use `@AppStorage`, so their checked state persists locally on the device.
+The five starter habit check-ins use `@AppStorage`, so their checked state persists locally on the device. Custom habit names and their completion states are also saved locally. The starter rows no longer show made-up streak numbers.
 
 ### Campus reminders
 
@@ -46,4 +46,4 @@ The five starter habit check-ins use `@AppStorage`, so their checked state persi
 - Screen Time reports and per-app battery usage are not connected.
 - Simulator step and battery readings may be unavailable.
 - Receipt OCR, bank connections, and AI are not connected.
-- This is a personal-use learning project, not an App Store release build.
+- The Release configuration builds for the iOS Simulator, but a simulator build is not an App Store submission. See the App Store preparation checklist in `README.md`.
